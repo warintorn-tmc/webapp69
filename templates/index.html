@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MATH-OS 98 // INTERACTIVE DESKTOP</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Prompt:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        /* ==================== 1. ตัวแปรธีมสี (Light & Dark Retro Analog) ==================== */
+        :root[data-theme="dark"] {
+            --bg-gradient: linear-gradient(135deg, #120428 0%, #2a0845 45%, #0f2027 100%);
+            --grid-color: rgba(255, 0, 128, 0.18);
+            --win-bg: #1e1b2e;
+            --win-header: linear-gradient(90deg, #ff007f, #7928ca, #00d2ff);
+            --win-border-light: #ff71ce;
+            --win-border-dark: #090514;
+            --text-main: #f8f8f2;
+            --text-sub: #01cdfe;
+            --accent: #05ffa1;
+            --accent-text: #120428;
+            --input-bg: #0d0a1a;
+            --btn-bg: #2d264b;
+            --btn-hover: #ff007f;
+            --scanline-opacity: 0.14;
+        }
+
+        :root[data-theme="light"] {
+            --bg-gradient: linear-gradient(135deg, #a8edea 0%, #fed6e3 50%, #fbc2eb 100%);
+            --grid-color: rgba(0, 120, 215, 0.12);
+            --win-bg: #c0c0c0;
+            --win-header: linear-gradient(90deg, #000080, #1084d0);
+            --win-border-light: #ffffff;
+            --win-border-dark: #404040;
+            --text-main: #111111;
+            --text-sub: #000080;
+            --accent: #008080;
+            --accent-text: #ffffff;
+            --input-bg: #ffffff;
+            --btn-bg: #d4d0c8;
+            --btn-hover: #000080;
+            --scanline-opacity: 0.04;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            font-family: 'Prompt', sans-serif;
+            overflow: hidden;
+            position: relative;
+            transition: background 0.4s ease;
+        }
+
+        .retro-grid {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .crt-scanlines {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            opacity: var(--scanline-opacity);
+            z-index: 9999;
+            pointer-events: none;
+        }
+
+        .pixel-font {
+            font-family: 'Press Start 2P', 'VT323', monospace;
+            letter-spacing: 1px;
+        }
+
+        /* ==================== 2. ระบบหน้าต่าง Windows 98 แบบลาก/พับ/ขยาย/ปิดได้ ==================== */
+        .retro-window {
+            background: var(--win-bg);
+            border-top: 3px solid var(--win-border-light);
+            border-left: 3px solid var(--win-border-light);
+            border-right: 3px solid var(--win-border-dark);
+            border-bottom: 3px solid var(--win-border-dark);
+            box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.45);
+            position: center;
+            z-index: 30; /* ปรับเป็น 30 */
+            display: flex;
+            flex-direction: column;
+            pointer-events: auto; /* เพิ่มบรรทัดนี้: เพื่อให้กดปุ่มและลากหน้าต่างได้ปกติ */
+        }
+
+        /* สถานะเมื่อหน้าต่างถูกพับ (Minimized) */
+        .retro-window.minimized .window-content {
+            display: none !important;
+        }
+        .retro-window.minimized {
+            height: auto !important;
+            width: 320px !important;
+        }
+
+        /* สถานะเมื่อหน้าต่างขยายเต็มจอ (Maximized) */
+        .retro-window.maximized {
+            position: fixed !important;
+            top: 12px !important;
+            left: 12px !important;
+            width: calc(100vw - 24px) !important;
+            height: calc(100vh - 24px) !important;
+            max-width: none !important;
+            transform: none !important;
+            z-index: 500 !important;
+        }
+        .retro-window.maximized .window-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .window-titlebar {
+            background: var(--win-header);
+            color: #ffffff;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.72rem;
+            text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.5);
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .window-titlebar:active {
+            cursor: grabbing;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .win-ctrl-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            background: #c0c0c0;
+            color: #000000;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            font-weight: bold;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #404040;
+            border-bottom: 2px solid #404040;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .win-ctrl-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .win-ctrl-btn:active {
+            border-top: 2px solid #404040;
+            border-left: 2px solid #404040;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+            transform: translate(1px, 1px);
+        }
+
+        .win-ctrl-btn.close-btn:hover {
+            background: #ff3b3b;
+            color: #ffffff;
+        }
+
+        /* ไอคอนบนหน้า Desktop สำหรับกดเปิดหน้าต่างที่ปิดไป */
+        .desktop-icons {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            z-index: 25; /* แก้จาก 12 เป็น 25 ให้อยู่เหนือเลเยอร์พื้นหลัง */
+        }
+
+        .desktop-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 95px;
+            text-align: center;
+            cursor: pointer;
+            padding: 6px;
+            border: 1px dashed transparent;
+            color: #ffffff;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        .desktop-icon:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--accent);
+        }
+
+        .desktop-icon .icon-pic {
+            font-size: 2.2rem;
+            margin-bottom: 4px;
+            filter: drop-shadow(2px 2px 0 #000);
+        }
+
+        .desktop-icon span {
+            font-size: 0.72rem;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 2px 5px;
+            border-radius: 2px;
+        }
+
+        /* ปุ่มกดสไตล์อนาล็อก */
+        .retro-btn {
+            background: var(--btn-bg);
+            color: var(--text-main);
+            border-top: 3px solid var(--win-border-light);
+            border-left: 3px solid var(--win-border-light);
+            border-right: 3px solid var(--win-border-dark);
+            border-bottom: 3px solid var(--win-border-dark);
+            padding: 10px 16px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            transition: transform 0.05s;
+        }
+
+        .retro-btn:hover {
+            background: var(--btn-hover);
+            color: #ffffff;
+        }
+
+        .retro-btn:active {
+            border-top: 3px solid var(--win-border-dark);
+            border-left: 3px solid var(--win-border-dark);
+            border-right: 3px solid var(--win-border-light);
+            border-bottom: 3px solid var(--win-border-light);
+            transform: translate(2px, 2px);
+        }
+
+        /* ==================== 3. หน้าหลักก่อนเข้าใช้งาน (Landing Page) ==================== */
+        #landing-screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 20;
+            pointer-events: none; /* เพิ่มบรรทัดนี้: ปล่อยให้คลิกทะลุพื้นที่ว่างไปโดนไอคอนได้ */
+        };
+
+        .landing-box {
+            max-width: 650px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .landing-body {
+            padding: 32px 24px;
+        }
+
+        .glitch-title {
+            font-size: clamp(1.3rem, 4vw, 2.1rem);
+            color: var(--accent);
+            text-shadow: 3px 3px 0px #ff007f, -2px -2px 0px #00d2ff;
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+
+        .boot-log {
+            background: #000000;
+            color: #05ffa1;
+            font-family: 'VT323', monospace;
+            font-size: 1.25rem;
+            text-align: left;
+            padding: 15px;
+            margin: 20px 0;
+            border: 2px inset #555;
+            line-height: 1.4;
+        }
+
+        .blink { animation: blinker 1s steps(2, start) infinite; }
+        @keyframes blinker { to { visibility: hidden; } }
+
+        .start-btn {
+            font-size: 1rem;
+            padding: 16px 32px;
+            background: var(--accent);
+            color: var(--accent-text);
+            margin-top: 10px;
+        }
+
+        /* ==================== 4. หน้าเว็บใช้งานหลัก (Main App) ==================== */
+        #app-screen {
+            display: none;
+            position: center;
+            inset: 0;
+            padding: 20px 20px 20px 130px;
+            overflow-y: auto;
+            z-index: 20;
+            pointer-events: none; /* เพิ่มบรรทัดนี้ */
+        }
+
+        @media (max-width: 850px) {
+            #app-screen { padding: 90px 12px 20px 12px; }
+            .desktop-icons { flex-direction: row; top: 10px; left: 10px; }
+        }
+
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 12px 18px;
+        }
+
+        .marquee-box {
+            flex: 1;
+            min-width: 220px;
+            background: #000;
+            color: #ffeb3b;
+            padding: 6px 10px;
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            border: 2px inset #666;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .marquee-text {
+            display: inline-block;
+            padding-left: 100%;
+            animation: marquee 16s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-100%, 0); }
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 850px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+
+        .menu-list {
+            max-height: 65vh;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .cat-label {
+            font-size: 0.78rem;
+            color: var(--text-sub);
+            font-weight: bold;
+            margin-top: 8px;
+            border-bottom: 1px dashed var(--text-sub);
+            padding-bottom: 3px;
+        }
+
+        .menu-item {
+            text-align: left;
+            font-size: 0.88rem;
+            padding: 9px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .menu-item.active {
+            background: var(--accent);
+            color: var(--accent-text);
+        }
+
+        .calc-body { padding: 24px; }
+        .func-header { font-size: 1.3rem; color: var(--text-sub); margin: 0 0 6px 0; }
+        .func-desc { font-size: 0.9rem; opacity: 0.85; margin-bottom: 20px; }
+        .input-group { margin-bottom: 16px; }
+        .input-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+
+        .retro-input {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.1rem;
+            font-family: 'VT323', 'Prompt', monospace;
+            background: var(--input-bg);
+            color: var(--text-main);
+            border-top: 3px solid var(--win-border-dark);
+            border-left: 3px solid var(--win-border-dark);
+            border-right: 3px solid var(--win-border-light);
+            border-bottom: 3px solid var(--win-border-light);
+            outline: none;
+            user-select: text;
+        }
+
+        .lcd-display {
+            margin-top: 24px;
+            background: #0a140d;
+            border: 4px inset #444;
+            padding: 18px;
+            color: #05ffa1;
+            font-family: 'VT323', monospace;
+        }
+
+        .lcd-label { font-size: 1rem; color: #76b889; }
+        .lcd-value { font-size: 2.4rem; word-break: break-all; margin: 6px 0; text-shadow: 0 0 8px rgba(5, 255, 161, 0.6); }
+        .lcd-formula { font-size: 1.1rem; color: #01cdfe; }
+
+        /* ==================== 5. Pixel Art ลอยไปมาสไตล์กวนๆ ==================== */
+        #pixel-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            overflow: hidden;
+        }
+
+        .floater {
+            position: absolute;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.15s;
+            filter: drop-shadow(3px 3px 0px rgba(0,0,0,0.4));
+        }
+
+        .floater:hover { transform: scale(1.25) rotate(10deg); }
+
+        .taunt-bubble {
+            position: absolute;
+            bottom: 110%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffffe1;
+            color: #000;
+            border: 2px solid #000;
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            border-radius: 4px;
+            box-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="retro-grid"></div>
+    <div class="crt-scanlines"></div>
+    <div id="pixel-layer"></div>
+
+    <!-- ไอคอนบนหน้า Desktop เอาไว้กดเปิดหน้าต่างใหม่หากกดปุ่ม X ปิดไป -->
+    <div class="desktop-icons" id="desktop-shortcuts">
+        <div class="desktop-icon" id="shortcut-boot" onclick="openWindow('win-boot')" title="คลิกเพื่อเปิดหน้าต่าง Boot Loader">
+            <div class="icon-pic">💻</div>
+            <span>BOOT_LOADER</span>
+        </div>
+        <div class="desktop-icon" id="shortcut-menu" style="display:none;" onclick="openWindow('win-menu')" title="คลิกเพื่อเปิดเมนูฟังก์ชัน">
+            <div class="icon-pic">📁</div>
+            <span>MENU_18.BAT</span>
+        </div>
+        <div class="desktop-icon" id="shortcut-calc" style="display:none;" onclick="openWindow('win-calc')" title="คลิกเพื่อเปิดเครื่องคิดเลข">
+            <div class="icon-pic">🧮</div>
+            <span>CALC.EXE</span>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าหลักก่อนเข้าใช้งาน (LANDING PAGE) ==================== -->
+    <section id="landing-screen">
+        <div class="retro-window landing-box" id="win-boot">
+            <div class="window-titlebar pixel-font" onmousedown="startDrag(event, 'win-boot')">
+                <span>BOOT_LOADER.EXE - [1998 EDITION]</span>
+                <div class="window-controls" onmousedown="event.stopPropagation()">
+                    <button class="win-ctrl-btn" onclick="toggleMinimize('win-boot')" title="พับหน้าต่าง">_</button>
+                    <button class="win-ctrl-btn" onclick="toggleMaximize('win-boot')" title="ขยายเต็มจอ">□</button>
+                    <button class="win-ctrl-btn close-btn" onclick="closeWindow('win-boot')" title="ปิดหน้าต่าง">X</button>
+                </div>
+            </div>
+            <div class="window-content landing-body">
+                <div style="margin-bottom: 15px;">
+                    <button class="retro-btn" onclick="toggleTheme()" id="landing-theme-btn">
+                        🌓 สลับโหมด: DARK (80s Synth)
+                    </button>
+                </div>
+
+                <h1 class="glitch-title pixel-font">MATH-OS 98<br>ANALOG EDITION</h1>
+                <p>ระบบคำนวณเรขาคณิต ปริมาตร และสูตรคณิตศาสตร์ 18 ฟังก์ชัน<br>ขับเคลื่อนด้วย Python Flask Back-end (ลาก/พับ/ขยายหน้าต่างได้!)</p>
+
+                <div class="boot-log">
+                    > BIOS CHECK............. OK [640KB RAM]<br>
+                    > WINDOW MANAGER......... DRAG / MINIMIZE / MAXIMIZE<br>
+                    > LOADING 18 FUNCTIONS... 100%<br>
+                    > PIXEL PETS............. SPAWNED (ลองคลิกตัวที่ลอยอยู่สิ!)<br>
+                    > PRESS START TO CONTINUE<span class="blink">_</span>
+                </div>
+
+                <button class="retro-btn pixel-font start-btn" onclick="enterApp()">
+                    ▶ START SYSTEM
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== หน้าเว็บใช้งานหลัก (MAIN WORKSPACE) ==================== -->
+    <main id="app-screen">
+        <div class="retro-window top-bar" id="win-topbar">
+            <div class="pixel-font" style="font-size: 0.9rem; color: var(--accent);">
+                💾 MATH-OS 98
+            </div>
+
+            <div class="marquee-box">
+                <div class="marquee-text">
+                    *** คลิกค้างที่แถบหัวข้อด้านบนของแต่ละหน้าต่างเพื่อลากย้ายตำแหน่งได้! *** กดปุ่ม _ เพื่อพับ, □ เพื่อขยายเต็มจอ, X เพื่อปิด (กดเปิดใหม่ได้ที่ไอคอนซ้ายมือ) ***
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <button class="retro-btn" onclick="toggleTheme()" id="app-theme-btn">🌓 โหมดมืด/สว่าง</button>
+                <button class="retro-btn" onclick="exitApp()">🚪 หน้าแรก</button>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <!-- ฝั่งซ้าย: เมนู 18 ฟังก์ชัน -->
+            <div class="retro-window" id="win-menu">
+                <div class="window-titlebar pixel-font" onmousedown="startDrag(event, 'win-menu')">
+                    <span>MENU_18.BAT</span>
+                    <div class="window-controls" onmousedown="event.stopPropagation()">
+                        <button class="win-ctrl-btn" onclick="toggleMinimize('win-menu')" title="พับหน้าต่าง">_</button>
+                        <button class="win-ctrl-btn" onclick="toggleMaximize('win-menu')" title="ขยายเต็มจอ">□</button>
+                        <button class="win-ctrl-btn close-btn" onclick="closeWindow('win-menu')" title="ปิดหน้าต่าง">X</button>
+                    </div>
+                </div>
+                <div class="window-content menu-list" id="menu-container"></div>
+            </div>
+
+            <!-- ฝั่งขวา: ฟอร์มกรอกข้อมูลและหน้าจอผลลัพธ์ -->
+            <div class="retro-window" id="win-calc">
+                <div class="window-titlebar pixel-font" onmousedown="startDrag(event, 'win-calc')">
+                    <span id="calc-window-title">CALCULATOR.EXE</span>
+                    <div class="window-controls" onmousedown="event.stopPropagation()">
+                        <button class="win-ctrl-btn" onclick="toggleMinimize('win-calc')" title="พับหน้าต่าง">_</button>
+                        <button class="win-ctrl-btn" onclick="toggleMaximize('win-calc')" title="ขยายเต็มจอ">□</button>
+                        <button class="win-ctrl-btn close-btn" onclick="closeWindow('win-calc')" title="ปิดหน้าต่าง">X</button>
+                    </div>
+                </div>
+                <div class="window-content calc-body">
+                    <h2 class="func-header" id="func-title">เลือกฟังก์ชัน</h2>
+                    <p class="func-desc" id="func-desc">กรอกตัวเลขด้านล่างเพื่อส่งไปคำนวณที่ Python Flask</p>
+
+                    <form id="calc-form" onsubmit="submitCalculation(event)">
+                        <div id="dynamic-inputs"></div>
+                        <button type="submit" class="retro-btn pixel-font" style="margin-top: 10px; background: var(--accent); color: var(--accent-text);">
+                            ⚡ คำนวณผลลัพธ์ (RUN)
+                        </button>
+                    </form>
+
+                    <div class="lcd-display">
+                        <div class="lcd-label">OUTPUT RESULT // PYTHON BACK-END:</div>
+                        <div class="lcd-value" id="result-value">0.00</div>
+                        <div class="lcd-formula" id="result-formula">สูตร: -</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ==================== 1. ระบบจัดการหน้าต่าง (ลาก / พับ / ขยาย / ปิด-เปิด) ====================
+        let highestZ = 30;
+
+        function bringToFront(winEl) {
+            highestZ++;
+            winEl.style.zIndex = highestZ;
+        }
+
+        // คลิกลากตามเมาส์
+        function startDrag(e, winId) {
+            if (e.button !== 0) return; // เฉพาะคลิกซ้าย
+            const winEl = document.getElementById(winId);
+            if (!winEl || winEl.classList.contains("maximized")) return;
+
+            bringToFront(winEl);
+
+            // จดจำค่าเริ่มต้นของเมาส์และตำแหน่งหน้าต่าง
+            const startMouseX = e.clientX;
+            const startMouseY = e.clientY;
+            const currentLeft = parseFloat(winEl.dataset.dragX || 0);
+            const currentTop = parseFloat(winEl.dataset.dragY || 0);
+
+            function onMouseMove(moveEvent) {
+                const dx = moveEvent.clientX - startMouseX;
+                const dy = moveEvent.clientY - startMouseY;
+                const newX = currentLeft + dx;
+                const newY = currentTop + dy;
+
+                winEl.dataset.dragX = newX;
+                winEl.dataset.dragY = newY;
+                winEl.style.transform = `translate(${newX}px, ${newY}px)`;
+            }
+
+            function onMouseUp() {
+                document.removeEventListener("mousemove", onMouseMove);
+                document.removeEventListener("mouseup", onMouseUp);
+            }
+
+            document.addEventListener("mousemove", onMouseMove);
+            document.addEventListener("mouseup", onMouseUp);
+        }
+
+        // กดพับหน้าต่าง (_)
+        function toggleMinimize(winId) {
+            const winEl = document.getElementById(winId);
+            winEl.classList.remove("maximized");
+            winEl.classList.toggle("minimized");
+            bringToFront(winEl);
+        }
+
+        // กดขยายเต็มจอ (□)
+        function toggleMaximize(winId) {
+            const winEl = document.getElementById(winId);
+            winEl.classList.remove("minimized");
+            winEl.classList.toggle("maximized");
+            bringToFront(winEl);
+        }
+
+        // กดปิดหน้าต่าง (X)
+        function closeWindow(winId) {
+            const winEl = document.getElementById(winId);
+            winEl.style.display = "none";
+        }
+
+        // กดเปิดหน้าต่างกลับมาจากไอคอนบน Desktop
+        function openWindow(winId) {
+            const winEl = document.getElementById(winId);
+            winEl.style.display = "flex";
+            winEl.classList.remove("minimized");
+            bringToFront(winEl);
+        }
+
+        // คลิกที่ตัวหน้าต่างให้เด้งมาอยู่ด้านหน้าสุดเสมอ
+        document.querySelectorAll(".retro-window").forEach(win => {
+            win.addEventListener("mousedown", () => bringToFront(win));
+        });
+
+        // ==================== 2. ข้อมูลทั้ง 18 ฟังก์ชัน ====================
+        const FUNCTIONS = [
+            { id: "1", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "1. พื้นที่สี่เหลี่ยมผืนผ้า", fields: [{ key: "length", label: "ความยาว (Length)" }, { key: "width", label: "ความกว้าง (Width)" }] },
+            { id: "2", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "2. พื้นที่สามเหลี่ยม", fields: [{ key: "base", label: "ความยาวฐาน (Base)" }, { key: "height", label: "ความสูง (Height)" }] },
+            { id: "3", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "3. พื้นที่วงกลม", fields: [{ key: "radius", label: "รัศมี (Radius)" }] },
+            { id: "4", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "4. พื้นที่สี่เหลี่ยมจัตุรัส", fields: [{ key: "side", label: "ความยาวด้าน (Side)" }] },
+            { id: "5", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "5. พื้นที่สี่เหลี่ยมคางหมู", fields: [{ key: "a", label: "ด้านคู่ขนานที่ 1" }, { key: "b", label: "ด้านคู่ขนานที่ 2" }, { key: "height", label: "ความสูง" }] },
+            { id: "6", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "6. พื้นที่สี่เหลี่ยมด้านขนาน", fields: [{ key: "base", label: "ความยาวฐาน" }, { key: "height", label: "ความสูง" }] },
+            { id: "7", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "7. พื้นที่สี่เหลี่ยมขนมเปียกปูน", fields: [{ key: "d1", label: "เส้นทแยงมุมที่ 1" }, { key: "d2", label: "เส้นทแยงมุมที่ 2" }] },
+            { id: "8", cat: "พื้นที่เรขาคณิต 2 มิติ", name: "8. พื้นที่วงรี", fields: [{ key: "a", label: "รัศมีแกนเอก (a)" }, { key: "b", label: "รัศมีแกนโท (b)" }] },
+            { id: "9", cat: "เส้นรอบรูปและเส้นรอบวง", name: "9. เส้นรอบวงกลม", fields: [{ key: "radius", label: "รัศมีวงกลม (Radius)" }] },
+            { id: "10", cat: "เส้นรอบรูปและเส้นรอบวง", name: "10. เส้นรอบรูปสี่เหลี่ยมผืนผ้า", fields: [{ key: "length", label: "ความยาว" }, { key: "width", label: "ความกว้าง" }] },
+            { id: "11", cat: "ปริมาตรรูปทรง 3 มิติ", name: "11. ปริมาตรลูกบาศก์", fields: [{ key: "side", label: "ความยาวด้าน" }] },
+            { id: "12", cat: "ปริมาตรรูปทรง 3 มิติ", name: "12. ปริมาตรทรงสี่เหลี่ยมมุมฉาก", fields: [{ key: "length", label: "ความยาว" }, { key: "width", label: "ความกว้าง" }, { key: "height", label: "ความสูง" }] },
+            { id: "13", cat: "ปริมาตรรูปทรง 3 มิติ", name: "13. ปริมาตรทรงกระบอก", fields: [{ key: "radius", label: "รัศมีฐาน" }, { key: "height", label: "ความสูง" }] },
+            { id: "14", cat: "ปริมาตรรูปทรง 3 มิติ", name: "14. ปริมาตรทรงกรวย", fields: [{ key: "radius", label: "รัศมีฐาน" }, { key: "height", label: "ความสูง" }] },
+            { id: "15", cat: "ปริมาตรรูปทรง 3 มิติ", name: "15. ปริมาตรทรงกลม", fields: [{ key: "radius", label: "รัศมีทรงกลม" }] },
+            { id: "16", cat: "สูตรคณิตศาสตร์และทั่วไป", name: "16. พีทาโกรัส (หาด้าน c)", fields: [{ key: "a", label: "ด้านประกอบมุมฉาก a" }, { key: "b", label: "ด้านประกอบมุมฉาก b" }] },
+            { id: "17", cat: "สูตรคณิตศาสตร์และทั่วไป", name: "17. แปลง °C เป็น °F", fields: [{ key: "c", label: "อุณหภูมิ (องศาเซลเซียส)" }] },
+            { id: "18", cat: "สูตรคณิตศาสตร์และทั่วไป", name: "18. คำนวณค่า BMI", fields: [{ key: "weight", label: "น้ำหนัก (กิโลกรัม)" }, { key: "height_cm", label: "ส่วนสูง (เซนติเมตร)" }] }
+        ];
+
+        let currentFunc = FUNCTIONS[0];
+
+        // ==================== 3. สลับหน้าจอ Landing / App และ โหมดมืด/สว่าง ====================
+        function enterApp() {
+            document.getElementById("landing-screen").style.display = "none";
+            document.getElementById("app-screen").style.display = "block";
+            document.getElementById("shortcut-boot").style.display = "none";
+            document.getElementById("shortcut-menu").style.display = "flex";
+            document.getElementById("shortcut-calc").style.display = "flex";
+            openWindow("win-menu");
+            openWindow("win-calc");
+        }
+
+        function exitApp() {
+            document.getElementById("app-screen").style.display = "none";
+            document.getElementById("landing-screen").style.display = "flex";
+            document.getElementById("shortcut-boot").style.display = "flex";
+            document.getElementById("shortcut-menu").style.display = "none";
+            document.getElementById("shortcut-calc").style.display = "none";
+            openWindow("win-boot");
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.getAttribute("data-theme") === "dark";
+            const nextTheme = isDark ? "light" : "dark";
+            html.setAttribute("data-theme", nextTheme);
+
+            const label = nextTheme === "dark" ? "🌓 โหมด: DARK (80s Synth)" : "☀️ โหมด: LIGHT (Win 2000)";
+            document.getElementById("landing-theme-btn").textContent = label;
+            document.getElementById("app-theme-btn").textContent = label;
+        }
+
+        // ==================== 4. สร้างเมนูและฟอร์มอัตโนมัติ ====================
+        function initMenu() {
+            const container = document.getElementById("menu-container");
+            let lastCat = "";
+
+            FUNCTIONS.forEach(fn => {
+                if (fn.cat !== lastCat) {
+                    const catDiv = document.createElement("div");
+                    catDiv.className = "cat-label";
+                    catDiv.textContent = "📂 " + fn.cat;
+                    container.appendChild(catDiv);
+                    lastCat = fn.cat;
+                }
+
+                const btn = document.createElement("button");
+                btn.className = "retro-btn menu-item" + (fn.id === currentFunc.id ? " active" : "");
+                btn.textContent = fn.name;
+                btn.dataset.id = fn.id;
+                btn.onclick = () => selectFunction(fn);
+                container.appendChild(btn);
+            });
+
+            selectFunction(FUNCTIONS[0]);
+        }
+
+        function selectFunction(fn) {
+            currentFunc = fn;
+            openWindow("win-calc"); // เด้งเปิดหน้าต่างเครื่องคิดเลขให้อัตโนมัติถ้าถูกปิดอยู่
+            document.querySelectorAll(".menu-item").forEach(el => {
+                el.classList.toggle("active", el.dataset.id === fn.id);
+            });
+
+            document.getElementById("func-title").textContent = fn.name;
+            document.getElementById("calc-window-title").textContent = `FUNC_${fn.id.padStart(2, '0')}.EXE`;
+            document.getElementById("result-value").textContent = "0.00";
+            document.getElementById("result-formula").textContent = "สูตร: รอการคำนวณ...";
+
+            const inputsDiv = document.getElementById("dynamic-inputs");
+            inputsDiv.innerHTML = "";
+
+            fn.fields.forEach(field => {
+                const group = document.createElement("div");
+                group.className = "input-group";
+                group.innerHTML = `
+                    <label>${field.label}:</label>
+                    <input type="number" step="any" required class="retro-input" name="${field.key}" placeholder="กรอกตัวเลข...">
+                `;
+                inputsDiv.appendChild(group);
+            });
+        }
+
+        // ==================== 5. ส่งค่าไปคำนวณที่ Flask Back-end ====================
+        async function submitCalculation(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const inputs = {};
+            formData.forEach((value, key) => { inputs[key] = value; });
+
+            const resValEl = document.getElementById("result-value");
+            const resFormEl = document.getElementById("result-formula");
+            resValEl.textContent = "CALCULATING...";
+
+            try {
+                const response = await fetch("/api/calculate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ func_id: currentFunc.id, inputs: inputs })
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    resValEl.textContent = data.error;
+                    resValEl.style.color = "#ff5555";
+                    resFormEl.textContent = "กรุณาตรวจสอบข้อมูลอีกครั้ง";
+                } else {
+                    resValEl.style.color = "#05ffa1";
+                    resValEl.textContent = `${data.result} ${data.unit}`;
+                    resFormEl.textContent = `สูตรที่ใช้: ${data.formula}`;
+                }
+            } catch (err) {
+                resValEl.textContent = "CONNECTION ERROR!";
+                resFormEl.textContent = "ไม่สามารถเชื่อมต่อ Flask Server ได้";
+            }
+        }
+
+        // ==================== 6. ระบบตัวละคร Pixel Art ลอยไปมาสไตล์กวนๆ ====================
+        const PIXEL_SPRITES = [
+            `<svg width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                <rect x="2" y="1" width="2" height="3" fill="#ff71ce"/><rect x="12" y="1" width="2" height="3" fill="#ff71ce"/>
+                <rect x="2" y="4" width="12" height="10" fill="#ffbe0b"/>
+                <rect x="1" y="6" width="14" height="3" fill="#000000"/>
+                <rect x="3" y="7" width="3" height="1" fill="#00f5d4"/><rect x="10" y="7" width="3" height="1" fill="#00f5d4"/>
+                <rect x="7" y="10" width="2" height="1" fill="#ff006e"/>
+                <rect x="5" y="12" width="6" height="1" fill="#000"/>
+            </svg>`,
+            `<svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                <rect x="1" y="1" width="14" height="14" fill="#3a86ff"/>
+                <rect x="4" y="1" width="8" height="5" fill="#e0e0e0"/>
+                <rect x="9" y="2" width="2" height="3" fill="#333"/>
+                <rect x="3" y="8" width="10" height="6" fill="#ffffff"/>
+                <rect x="5" y="10" width="2" height="2" fill="#000"/><rect x="9" y="10" width="2" height="2" fill="#000"/>
+                <rect x="6" y="13" width="4" height="1" fill="#ff0000"/>
+            </svg>`,
+            `<svg width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                <rect x="3" y="2" width="2" height="2" fill="#05ffa1"/><rect x="11" y="2" width="2" height="2" fill="#05ffa1"/>
+                <rect x="4" y="4" width="8" height="2" fill="#05ffa1"/>
+                <rect x="2" y="6" width="12" height="4" fill="#05ffa1"/>
+                <rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="10" y="7" width="2" height="2" fill="#000"/>
+                <rect x="1" y="8" width="1" height="4" fill="#05ffa1"/><rect x="14" y="8" width="1" height="4" fill="#05ffa1"/>
+                <rect x="4" y="10" width="2" height="2" fill="#05ffa1"/><rect x="10" y="10" width="2" height="2" fill="#05ffa1"/>
+            </svg>`,
+            `<svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                <rect x="5" y="1" width="6" height="2" fill="#d0d0d0"/>
+                <rect x="4" y="3" width="2" height="10" fill="#d0d0d0"/><rect x="10" y="3" width="2" height="8" fill="#d0d0d0"/>
+                <rect x="6" y="13" width="4" height="2" fill="#d0d0d0"/>
+                <rect x="3" y="5" width="4" height="3" fill="#fff"/><rect x="9" y="5" width="4" height="3" fill="#fff"/>
+                <rect x="5" y="6" width="2" height="2" fill="#000"/><rect x="11" y="6" width="2" height="2" fill="#000"/>
+            </svg>`
+        ];
+
+        const TAUNTS = [
+            "คิดเลขเองบ้างก็ได้นะ!",
+            "โอ๊ย! จิ้มทำไมเนี่ย!",
+            "404 Brain Not Found!",
+            "เครื่องคิดเลขยุค 98 แรงป่ะล่ะ?",
+            "ระวังจอฟ้า BSOD นะ!",
+            "ว้าย จับไม่ได้หรอก!"
+        ];
+
+        function spawnPixelFloaters() {
+            const layer = document.getElementById("pixel-layer");
+            const floaters = [];
+
+            for (let i = 0; i < 6; i++) {
+                const el = document.createElement("div");
+                el.className = "floater";
+                el.innerHTML = PIXEL_SPRITES[i % PIXEL_SPRITES.length];
+
+                const obj = {
+                    el: el,
+                    x: Math.random() * (window.innerWidth - 60),
+                    y: Math.random() * (window.innerHeight - 60),
+                    vx: (Math.random() - 0.5) * 3.2 || 1.5,
+                    vy: (Math.random() - 0.5) * 3.2 || -1.5
+                };
+
+                el.addEventListener("click", () => {
+                    obj.vx = (Math.random() > 0.5 ? 1 : -1) * (4 + Math.random() * 4);
+                    obj.vy = (Math.random() > 0.5 ? 1 : -1) * (4 + Math.random() * 4);
+
+                    const bubble = document.createElement("div");
+                    bubble.className = "taunt-bubble";
+                    bubble.textContent = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+                    el.appendChild(bubble);
+                    setTimeout(() => bubble.remove(), 1600);
+                });
+
+                layer.appendChild(el);
+                floaters.push(obj);
+            }
+
+            function animate() {
+                const maxW = window.innerWidth - 55;
+                const maxH = window.innerHeight - 55;
+
+                floaters.forEach(f => {
+                    f.x += f.vx;
+                    f.y += f.vy;
+
+                    if (f.x <= 0 || f.x >= maxW) f.vx *= -1;
+                    if (f.y <= 0 || f.y >= maxH) f.vy *= -1;
+
+                    f.el.style.transform = `translate(${f.x}px, ${f.y}px)`;
+                });
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            initMenu();
+            spawnPixelFloaters();
+        });
+    </script>
+</body>
+</html>
